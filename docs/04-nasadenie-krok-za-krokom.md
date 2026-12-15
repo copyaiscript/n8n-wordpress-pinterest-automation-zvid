@@ -1,4 +1,4 @@
-# 01 - Nasadenie krok za krokom
+# 04 - Nasadenie krok za krokom
 
 Tento dokument je podrobný checklist prvej inštalácie a overenia automatizácie WordPress -> Zvid.io -> Pinterest cez n8n.
 
@@ -259,7 +259,7 @@ Skontrolujte `workflow_errors`:
 SELECT * FROM workflow_errors ORDER BY created_at DESC LIMIT 20;
 ```
 
-Ak je `failed` alebo `workflow_errors` viac ako 0, pozrite si `docs/03-riesenie-problemov.md`.
+Ak je `failed` alebo `workflow_errors` viac ako 0, pozrite si `docs/05-prompt-engineering-a-riesenie-problemov.md`.
 
 ## 11. Backfill archívu
 
@@ -288,3 +288,170 @@ Ak je `failed` alebo `workflow_errors` viac ako 0, pozrite si `docs/03-riesenie-
 - [ ] `auto_publish` je `FALSE`, kým nemáte overený celý tok
 - [ ] máte urobenú kópiu Google Sheets a export workflowu
 - [ ] viete, kde sa zobrazujú `workflow_errors` a Slack alerty
+
+
+---
+
+## Rozšírený postup nasadenia z pôvodného README
+
+## 9. Návod na nasadenie krok za krokom
+
+Cieľom je funkčná inštalácia do približne 15 až 30 minút. Podrobný checklist je aj v `docs/04-nasadenie-krok-za-krokom.md`.
+
+### Krok 1: Príprava účtov a kľúčov
+
+Potrebujete:
+
+- n8n inštanciu (cloud alebo self-hosted),
+- Google účet pre Google Sheets,
+- NocoDB base s API tokenom,
+- OpenRouter API kľúč,
+- Zvid.io účet a API kľúč,
+- Buffer účet s pripojeným Pinterest kanálom,
+- Slack workspace a kanál pre notifikácie.
+
+### Krok 2: Nahrajte Google Sheets šablónu
+
+1. Stiahnite `schemas/google-sheets/pinterest-automation-config-sablona.xlsx`.
+2. Nahrajte ho na Google Drive.
+3. Kliknite pravým tlačidlom a zvoľte `Otvoriť v Google Sheets`.
+4. Skontrolujte, že máte tri listy: `config`, `boards`, `themes`.
+5. V liste `config` vyplňte:
+   - `wp_base_url` = adresa vášho WordPressu, napr. `https://vas-web.sk`,
+   - `brand_name` = názov vašej značky,
+   - `zvid_template_id` = ID šablóny zo Zvid.io (doplníte v kroku 4),
+   - `buffer_channel_id` = ID Pinterest kanála z Bufferu,
+   - `buffer_board_default` = ID východiskového Pinterest boardu,
+   - `slack_channel_id` = ID Slack kanála,
+   - `system_prompt` nechajte zo šablóny alebo upravte podľa seba,
+   - `auto_publish` nechajte `FALSE`.
+6. V liste `boards` nahraďte `REPLACE_WITH_BOARD_ID_1..3` skutočnými ID boardov z Bufferu a upravte `wp_category_id` podľa vášho WordPressu.
+7. List `themes` môžete nechať nezmenený.
+
+### Krok 3: Vytvorte NocoDB base a tabuľky
+
+1. V NocoDB vytvorte novú base, napríklad `SOCIAL_HUB`.
+2. Vytvorte tabuľku `social_posts` presne podľa `schemas/nocodb/tables-schema.json`.
+3. Vytvorte tabuľku `workflow_errors` presne podľa rovnakej schémy.
+4. V tabuľke `social_posts` nastavte unique index na `canonical_url`.
+5. Vytvorte API token s prístupom na túto base.
+6. Poznamenajte si:
+   - `base_id`,
+   - `table_id` tabuľky `social_posts`,
+   - `table_id` tabuľky `workflow_errors`.
+
+### Krok 4: Vytvorte Zvid.io šablónu
+
+1. Otvorte `templates/zvid/template-4x5-brand-card.html` a `templates/zvid/icons-library.json`.
+2. Vytvorte v Zvid.io image šablónu 1080 × 1350 px s 5 textovými premennými, 2 ikonovými premennými a sadou tém.
+3. V Zvid.io šablóne použite inline štýly, pretože TEXT element nepodporuje `<style>` blok. Vzorový payload je v `templates/zvid/sample-render-payload.json`.
+4. Pred prvým plateným renderom zavolajte validačný endpoint `POST /api/render/validate/api-key` (0 kreditov).
+5. Skontrolujte, že validácia vráti `valid: true`.
+6. Skopírujte ID šablóny a vložte ho do `config.zvid_template_id`.
+
+Ak chcete najprv otestovať iba HTML šablónu bez Zvid.io, otvorte `template-4x5-brand-card.html` v prehliadači a nahraďte premenné ručne alebo cez jednoduchý skript. Šablóna má v sebe parser `*zvýraznených slov*` aj knižnicu 8 ikon.
+
+### Krok 5: Pripojte Buffer a Pinterest boardy
+
+1. V Bufferi overte, že máte pripojený Pinterest kanál.
+2. Cez Buffer GraphQL API (alebo podporu v Bufferi) zistite:
+   - `channelId` Pinterest kanála,
+   - `boardServiceId` pre každý Pinterest board.
+3. Doplňte `buffer_channel_id` a `buffer_board_default` do `config`.
+4. Doplňte `board_service_id` do listu `boards` pre jednotlivé kategórie.
+5. Skontrolujte, že aspoň jeden riadok v `boards` má `is_default = TRUE`.
+
+### Krok 6: Importujte workflow do n8n
+
+1. Otvorte n8n a zvoľte import workflowu zo súboru.
+2. Vyberte `workflows/wp-to-pinterest-zvid-nocodb.json`.
+3. Workflow sa naimportuje ako neaktívny (`active = false`).
+4. Vytvorte alebo priraďte credentials s presnými názvami:
+   - `OpenRouter API` typu OpenRouter API,
+   - `Zvid API` typu HTTP Header Auth,
+   - `Google Sheets` typu Google Sheets OAuth2,
+   - `NocoDB` typu NocoDB API Token,
+   - `Buffer GraphQL` typu HTTP Header Auth,
+   - `Slack Alerts` typu Slack OAuth2.
+5. V Google Sheets uzloch nahraďte `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID` vaším ID tabuľky.
+6. V NocoDB uzloch nahraďte:
+   - `REPLACE_WITH_NOCODB_BASE_ID` vaším `base_id`,
+   - `REPLACE_WITH_SOCIAL_POSTS_TABLE_ID` ID tabuľky `social_posts`,
+   - `REPLACE_WITH_ERRORS_TABLE_ID` ID tabuľky `workflow_errors`.
+7. Skontrolujte, že v uzle `WP REST Posts` je URL dynamická:
+
+```text
+={{ $json.wp_base_url.replace(/\/$/, '') }}/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&status=publish&_fields=id,date,link,title,content,categories,type
+```
+
+8. Skontrolujte, že oba Slack uzly čítajú kanál z `Parse Settings`, nie z pevnej hodnoty.
+9. Uložte workflow.
+
+### Krok 7: Bezpečný testovací beh
+
+Pred testom skontrolujte:
+
+- `auto_publish = FALSE`,
+- `daily_cap = 3`,
+- `max_per_run = 1`,
+- `batch_limit = 1`,
+- `min_publish_date` nastavené na dátum, ktorý zachytí aspoň jeden článok, napríklad dátum posledného článku,
+- Zvid kredity aspoň 1.
+
+Postup:
+
+1. Spustite workflow manuálne cez `Test Latest WP Post`.
+2. Sledujte exekúciu v n8n.
+3. Skontrolujte výstup `Parse Settings`: musia byť načítané všetky povinné parametre.
+4. Skontrolujte výstup `Normalize & Filter New Posts`: článok musí mať správny `board_service_id` a `content_type`.
+5. Skontrolujte výstup `Parse & Validate AI JSON`: `ok` musí byť `true`.
+6. Skontrolujte NocoDB: vznikol riadok `social_posts` so stavom `test_dry_run` alebo `ready` s `render_url`.
+7. Otvorte `render_url` a overte, že obrázok má 1080 × 1350 px a korektnú diakritiku.
+8. Skontrolujte Slack: mal prísť náhľad s témou, titulkom, kartami, boardom, obrázkom a odkazom na článok.
+9. Skontrolujte, že Buffer nebol volaný a žiadny pin nevznikol.
+
+Ak všetko sedí, môžete prejsť na skúšobné publikovanie na testovací board:
+
+1. V `boards` nastavte testovací board pre jednu kategóriu.
+2. Dočasne nastavte `auto_publish = TRUE`, `daily_cap = 1`, `max_per_run = 1`.
+3. Spustite workflow manuálne cez `Manual Trigger` na jednom článku.
+4. Skontrolujte NocoDB `status = published` a `external_post_id`.
+5. Skontrolujte Pinterest board a URL pinu.
+6. Vráťte `auto_publish = FALSE`, kým nebudete spokojní s kvalitou.
+
+### Krok 8: Aktivácia a prvý ostrý beh
+
+1. Nastavte `auto_publish = TRUE`.
+2. Nastavte `min_publish_date` na aktuálny dátum alebo dátum nasadenia.
+3. Nechajte `daily_cap = 3`, `max_per_run = 1`, `batch_limit = 1`.
+4. Aktivujte workflow v n8n.
+5. Počkať na prvý plánovaný beh alebo spustiť manuálne.
+6. Sledujte prvé 3 piny a stav `workflow_errors`.
+
+### Krok 9: Postupné dopublikovanie staršieho archívu
+
+Backfill robte vždy konzervatívne a vedome:
+
+1. Overte, že Zvid kredity a Buffer limity sedia.
+2. V `config` nastavte `min_publish_date` dozadu, napríklad na dátum, od ktorého chcete archivované články spracovať.
+3. Ponechajte `daily_cap = 3`, `max_per_run = 1`, `batch_limit = 1`.
+4. `backfill_enabled` môžete prepnúť na `TRUE` ako poznámku pre tím, ale hlavným riadiacim prvkom je `min_publish_date`.
+5. Nechajte workflow bežať niekoľko dní alebo týždňov. Pri 3 pinoch denne sa 100 článkov spracuje približne za 33 dní.
+6. Po dokončení vráťte `min_publish_date` na aktuálny dátum a `backfill_enabled` na `FALSE`.
+
+Nikdy nedvíhajte `max_per_run` a `daily_cap` naraz bez kontroly kvality pinov a limitov Zvidu. Radšej spracujte menej článkov denne a udržte stabilnú kvalitu.
+
+### Krok 10: Kontrola po nasadení
+
+Po prvom týždni skontrolujte:
+
+- počet `published` riadkov v NocoDB,
+- počet `failed` riadkov a `workflow_errors`,
+- priemernú dĺžku renderu,
+- počet retry LLM,
+- stav Zvid kreditov,
+- či sa témy striedajú bez opakovania,
+- či boardy zodpovedajú kategóriám článkov,
+- či `canonical_url` v NocoDB neobsahuje duplicity.
+
+---
