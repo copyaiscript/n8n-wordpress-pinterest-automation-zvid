@@ -154,7 +154,7 @@ V sekcii troubleshooting v [`docs/05-prompt-engineering-a-riesenie-problemov.md`
 
 ## Implementácia na kľúč a kontakt
 
-Ak nechcete riešiť nasadenie vlastnými silami a chcete podobnú obsahovú automatizáciu alebo moderný WordPress web na mieru pre vašu firmu, agentúru či obsahový web, kontaktujte nás cez [evolum.sk](https://evolum.sk).
+Ak nechcete riešiť nasadenie vlastnými silami a chcete podobnú obsahovú automatizáciu alebo moderný WordPress web na mieru pre vašu firmu, agentúru či obsahový web, kontaktujte ma cez [evolum.sk/kontakt](https://evolum.sk/kontakt).
 
 ## Licencia
 
