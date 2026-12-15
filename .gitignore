@@ -1,0 +1,25 @@
+# Tajomstvá a lokálne konfigurácie
+.env
+.env.*
+!.env.example
+*.pem
+credentials*.json
+
+# Lokálne prostredia
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+tmp/
+dist/
+
+# Logy a systémové súbory
+*.log
+.DS_Store
+Thumbs.db
+
+# Dočasné súbory Office
+~$*.xlsx
+~$*.docx
+~$*.pptx

@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8" />
+<title>Brand Card 4:5 - Zvid.io šablóna (1080 × 1350)</title>
+<!--
+  Univerzálna 4:5 brand card šablóna pre Zvid.io (1080 × 1350 px).
+
+  Textové premenné:
+    {{headline}}        hlavný nadpis, *slovo* sa zvýrazní do nakloneného boxu
+    {{card1_title}}     nadpis prvej karty
+    {{card1_subtitle}}  podtext prvej karty
+    {{card2_title}}     nadpis druhej karty
+    {{card2_subtitle}}  podtext druhej karty
+
+  Ikonové premenné:
+    {{card1_icon}}, {{card2_icon}}  názov ikony z icons-library.json alebo hotové <svg>
+
+  Téma pozadia a farieb (hodnoty z listu themes):
+    {{bg_type}}         solid | grid | dots | diagonal | glow
+    {{bg_primary}}, {{bg_secondary}}, {{text_color}}
+    {{highlight_bg}}, {{highlight_text}}
+    {{card_bg}}, {{card_border}}, {{card_title_color}}, {{card_sub_color}}
+    {{icon_bg}}, {{icon_color}}
+
+  Poznámka k Zvid.io:
+    Zvid TEXT element prijíma inline štýly bez <style> bloku. Táto šablóna je
+    čistý HTML/CSS zdroj pre lokálny náhľad a predlohu pre inline verziu.
+    Všetky SVG atribúty používajú pevné hodnoty a currentColor, žiadne CSS premenné.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&family=Montserrat:wght@700&family=Oswald:wght@700&display=swap&subset=latin-ext" rel="stylesheet" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 1080px;
+    height: 1350px;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    background: {{bg_primary}};
+    color: {{text_color}};
+  }
+
+  .canvas {
+    position: relative;
+    width: 1080px;
+    height: 1350px;
+    overflow: hidden;
+    background: {{bg_primary}};
+  }
+
+  /* Pozadia podľa bg_type: solid, grid, dots, diagonal, glow */
+  .bg-solid { background: {{bg_primary}}; }
+
+  .bg-grid::before,
+  .bg-dots::before,
+  .bg-glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .bg-grid::before {
+    background-image:
+      linear-gradient({{bg_secondary}} 1px, transparent 1px),
+      linear-gradient(90deg, {{bg_secondary}} 1px, transparent 1px);
+    background-size: 48px 48px;
+    opacity: .30;
+  }
+
+  .bg-dots::before {
+    background-image: radial-gradient({{bg_secondary}} 2.5px, transparent 2.5px);
+    background-size: 28px 28px;
+    opacity: .55;
+  }
+
+  .bg-diagonal {
+    background: linear-gradient(135deg, {{bg_primary}} 58%, {{bg_secondary}} 58.2%);
+  }
+
+  .bg-glow::before {
+    background: radial-gradient(circle at 85% 15%, rgba(230, 29, 95, .35), transparent 55%);
+  }
+
+  /* Hlavný nadpis: x=110, y=110, šírka 860 px */
+  .headline {
+    position: absolute;
+    left: 110px;
+    top: 110px;
+    width: 860px;
+    z-index: 2;
+    font-family: "Oswald", "Arial Narrow", Arial, sans-serif;
+    font-weight: 700;
+    font-size: 84px;
+    line-height: 100px;
+    letter-spacing: 0;
+    text-transform: uppercase;
+    color: {{text_color}};
+    white-space: normal;
+  }
+
+  .headline__inner {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 700px;
+    padding-left: 20px;
+  }
+
+  .hline {
+    display: flex;
+    align-items: flex-start;
+    height: 84px;
+    line-height: 84px;
+    white-space: nowrap;
+  }
+
+  .hline > span {
+    display: inline-block;
+    line-height: 84px;
+  }
+
+  .headline .hl {
+    display: inline-block;
+    background: {{highlight_bg}};
+    color: {{highlight_text}};
+    padding: 10px 20px;
+    line-height: 84px;
+    margin-left: 3px;
+    transform: rotate(1.5deg);
+    transform-origin: left top;
+  }
+
+  .hline > .hl:first-child { margin-left: -17px; }
+
+  .headline__raw { display: none; }
+
+  /* Dve karty: 920 × 192 px, radius 52 px, rotácia -4° a +4° */
+  .card {
+    position: absolute;
+    left: 74px;
+    width: 920px;
+    height: 192px;
+    display: flex;
+    align-items: center;
+    gap: 34px;
+    padding: 20px 48px 20px 20px;
+    border-radius: 52px;
+    background: {{card_bg}};
+    box-shadow:
+      0 22px 38px rgba(0, 0, 0, .35),
+      inset 0 3px 1px rgba(255, 122, 160, .90),
+      inset 0 0 0 2px {{card_border}};
+    transform-origin: left top;
+    z-index: 2;
+  }
+
+  .card--1 {
+    top: 661.2px;
+    transform: rotate(-4deg);
+  }
+
+  .card--2 {
+    top: 836.2px;
+    transform: rotate(4deg);
+  }
+
+  .card__icon {
+    flex: 0 0 152px;
+    width: 152px;
+    height: 152px;
+    border-radius: 32px;
+    background: {{icon_bg}};
+    color: {{icon_color}};
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .card__icon svg {
+    display: block;
+    width: 90px;
+    height: 90px;
+    overflow: visible;
+  }
+
+  .card__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .card__title {
+    font-family: "Montserrat", "Inter", "Segoe UI", Arial, sans-serif;
+    font-weight: 700;
+    font-size: 36px;
+    line-height: 1.15;
+    letter-spacing: 0;
+    text-transform: uppercase;
+    color: {{card_title_color}};
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .card__sub {
+    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    font-weight: 600;
+    font-size: 26px;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-transform: uppercase;
+    color: {{card_sub_color}};
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas bg-{{bg_type}}" id="canvas">
+    <h1 class="headline" id="headline-wrap">
+      <span class="headline__inner" id="headline"><span class="headline__raw" id="headline-raw">{{headline}}</span></span>
+    </h1>
+
+    <div class="card card--1">
+      <div class="card__icon" id="icon1">{{card1_icon}}</div>
+      <div class="card__text">
+        <div class="card__title">{{card1_title}}</div>
+        <div class="card__sub">{{card1_subtitle}}</div>
+      </div>
+    </div>
+
+    <div class="card card--2">
+      <div class="card__icon" id="icon2">{{card2_icon}}</div>
+      <div class="card__text">
+        <div class="card__title">{{card2_title}}</div>
+        <div class="card__sub">{{card2_subtitle}}</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var ICONS = {
+        'x-grid': '<g transform="scale(0.375)">' +
+          '<path d="M17 9h28a11 11 0 0 1 11 11v24a11 11 0 0 1-11 11h-28a11 11 0 0 1-11-11v-24a11 11 0 0 1 11-11z" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+          '<path d="M14 14h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3v-10a3 3 0 0 1 3-3z" fill="currentColor"/>' +
+          '<path d="M32 12l0 39.75" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+          '<path d="M9.5 33l42.25 0" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+          '<path d="M38.5 39.5l8.5 8.5" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+          '<path d="M47 39.5l-8.5 8.5" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+          '</g>',
+        'lock': '<g transform="scale(0.375)">' +
+          '<path d="M21 29h22a8 8 0 0 1 8 8v12a8 8 0 0 1-8 8h-22a8 8 0 0 1-8-8v-12a8 8 0 0 1 8-8z" fill="currentColor"/>' +
+          '<path d="M32 34a4.6 4.6 0 1 1 0 9.2 4.6 4.6 0 1 1 0-9.2z m-2.4 6l4.8 0 1 9-6.8 0z" fill="#D91448"/>' +
+          '<path d="M22 31v-12a10 10 0 0 1 20 0v12" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/>' +
+          '</g>',
+        'bolt': '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+        'search': '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',
+        'chart': '<path d="M4 20h16"/><path d="M7 20V10"/><path d="M12 20V4"/><path d="M17 20v-7"/>',
+        'check': '<path d="m4 12 5 5L20 6"/>',
+        'gear': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/>',
+        'layers': '<path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>'
+      };
+
+      var svg = function (body) {
+        return '<svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+      };
+
+      ['icon1', 'icon2'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var raw = el.innerHTML.trim();
+        if (/^<svg[\s>]/i.test(raw)) return;
+        var name = (el.textContent || '').trim();
+        var fallback = id === 'icon1' ? 'x-grid' : 'bolt';
+        el.innerHTML = svg(ICONS[name] || ICONS[fallback]);
+      });
+
+      var layoutHeadline = function () {
+        var hl = document.getElementById('headline');
+        var rawEl = document.getElementById('headline-raw');
+        if (!hl || !rawEl || hl.querySelector('.hline')) return;
+        var raw = (rawEl.textContent || '').replace(/^\s+|\s+$/g, '');
+        if (!raw) return;
+        var tokenRe = /\*([^*]+)\*|([^\s*]+)/g;
+        var tokens = [];
+        var m;
+        while ((m = tokenRe.exec(raw))) {
+          tokens.push({ hl: m[1] !== undefined, text: (m[1] !== undefined ? m[1] : m[2]) });
+        }
+        if (!tokens.length) return;
+
+        var buildSpan = function (t) {
+          var s = document.createElement('span');
+          if (t.hl) s.className = 'hl';
+          s.textContent = t.text;
+          return s;
+        };
+
+        var firstIsHl = tokens[0].hl && tokens.length > 1;
+        hl.innerHTML = '';
+        hl.style.display = 'block';
+        hl.style.whiteSpace = 'normal';
+        var tokEls = [];
+        tokens.forEach(function (t, i) {
+          if (i > 0) hl.appendChild(document.createTextNode(' '));
+          var s = buildSpan(t);
+          hl.appendChild(s);
+          tokEls.push(s);
+          if (i === 0 && firstIsHl) hl.appendChild(document.createElement('br'));
+        });
+
+        var tops = tokens.map(function (t, i) {
+          return { el: tokEls[i], top: tokEls[i].getBoundingClientRect().top, t: t };
+        });
+        var groups = [];
+        tops.forEach(function (o) {
+          var g = groups[groups.length - 1];
+          if (!g || Math.abs(g.top - o.top) > 50) { g = { top: o.top, items: [] }; groups.push(g); }
+          g.items.push(o);
+        });
+
+        hl.innerHTML = '';
+        hl.style.display = '';
+        hl.style.whiteSpace = '';
+
+        var angle = 1.5 * Math.PI / 180;
+        groups.forEach(function (g) {
+          var line = document.createElement('div');
+          line.className = 'hline';
+          var hasHl = false;
+          var maxHlW = 0;
+          g.items.forEach(function (o, idx) {
+            var s = document.createElement('span');
+            if (o.t.hl) {
+              s.className = 'hl';
+              hasHl = true;
+            }
+            s.textContent = o.t.text;
+            if (idx > 0) s.style.marginLeft = o.t.hl ? '3px' : '21px';
+            line.appendChild(s);
+          });
+          hl.appendChild(line);
+          if (hasHl) {
+            var hls = line.querySelectorAll('.hl');
+            hls.forEach(function (h) { maxHlW = Math.max(maxHlW, h.offsetWidth); });
+            var hBox = 104;
+            var bboxH = maxHlW * Math.sin(angle) + hBox * Math.cos(angle);
+            line.style.height = bboxH.toFixed(2) + 'px';
+          }
+        });
+      };
+
+      var hl = document.getElementById('headline');
+      if (hl && hl.querySelector('.hline')) {
+        // Statický Zvid markup s hotovými riadkami.
+      } else if (hl && /<[a-z][\s\S]*>/i.test(hl.innerHTML)) {
+        // Zvid poslalo hotové HTML v premennej headline.
+      } else if (document.fonts && document.fonts.load) {
+        Promise.all([
+          document.fonts.load('700 84px Oswald'),
+          document.fonts.load('700 36px Montserrat'),
+          document.fonts.load('600 26px Inter')
+        ]).then(function () { return document.fonts.ready; }).then(layoutHeadline).catch(layoutHeadline);
+        setTimeout(layoutHeadline, 4000);
+      } else {
+        layoutHeadline();
+      }
+    })();
+  </script>
+</body>
+</html>

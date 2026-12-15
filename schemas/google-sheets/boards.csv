@@ -1,0 +1,7 @@
+wp_category_id,wp_category_slug,board_name,board_service_id,is_default,content_type,cpt_slugs,url_paths
+476,web,Clanky z blogu,REPLACE_WITH_BOARD_ID_1,TRUE,clanok,,
+475,seo,Clanky z blogu,REPLACE_WITH_BOARD_ID_1,FALSE,clanok,,
+474,socialne-siete,Clanky z blogu,REPLACE_WITH_BOARD_ID_1,FALSE,clanok,,
+522,slovnik,Slovnik a terminologia,REPLACE_WITH_BOARD_ID_2,FALSE,terminologia,slovnik,/slovnik/
+525,studie-a-projekty,Studie a projekty,REPLACE_WITH_BOARD_ID_3,FALSE,studia,"studie-projekty,studie-a-projekty","/studie-a-projekty/,/studie-projekty/"
+115,ostatne,Clanky z blogu,REPLACE_WITH_BOARD_ID_1,FALSE,clanok,,

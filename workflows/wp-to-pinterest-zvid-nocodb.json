@@ -1,0 +1,2012 @@
+{
+  "name": "WordPress to Pinterest (Zvid 4:5 + NocoDB)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "89498e9f-ed35-4ac8-a1ab-0c03297f0d3e",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9373138d-1732-4b66-ae8d-07672603ccc9",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a34a8613-163e-46f9-9ff3-160c1327426e",
+      "name": "Test Latest WP Post",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3f0d5177-e213-4012-9036-362cb62b02f6",
+      "name": "Get Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "config"
+        },
+        "options": {},
+        "resource": "sheet",
+        "operation": "read"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "id": "86dd7e27-b7d5-4f05-8917-5c16d80a742a",
+      "name": "Limit Config",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "maxItems": 1,
+        "keep": "firstItems"
+      }
+    },
+    {
+      "id": "aa13f17e-51ac-4977-9192-6f87c9ba464f",
+      "name": "Get Boards",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        580,
+        0
+      ],
+      "parameters": {
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "boards"
+        },
+        "options": {},
+        "resource": "sheet",
+        "operation": "read"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "id": "4d3af808-7629-4b0f-8cff-82d85a708261",
+      "name": "Limit Boards",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        760,
+        0
+      ],
+      "parameters": {
+        "maxItems": 1,
+        "keep": "firstItems"
+      }
+    },
+    {
+      "id": "189d4316-73b2-4f25-96c4-6588551395cf",
+      "name": "Get Themes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        940,
+        0
+      ],
+      "parameters": {
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "themes"
+        },
+        "options": {},
+        "resource": "sheet",
+        "operation": "read"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "id": "492a2284-28ac-47df-9bb1-0a4025f6249f",
+      "name": "Parse Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        0
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Zlúčenie listov config/boards/themes do jedného konfiguračného objektu.\n// Test režim je aktívny iba pri spustení dedikovaného triggera Test Latest WP Post.\nconst testLatest = (() => { try { return $('Test Latest WP Post').isExecuted === true; } catch (e) { return false; } })();\nconst cfgRows = $('Get Config').all().map(i => i.json || {}).filter(r => r.key);\nconst boardRows = $('Get Boards').all().map(i => i.json || {}).filter(r => r.wp_category_id);\nconst themeRows = $('Get Themes').all().map(i => i.json || {}).filter(r => r.theme_id);\n\nconst s = (v) => (v === undefined || v === null) ? '' : String(v).trim();\nconst config = {};\nfor (const r of cfgRows) config[s(r.key)] = s(r.value);\n\nconst requiredConfig = ['wp_base_url', 'brand_name', 'auto_publish', 'min_publish_date', 'daily_cap', 'max_per_run', 'openrouter_model', 'openrouter_temperature', 'zvid_template_id', 'buffer_channel_id', 'buffer_board_default', 'slack_channel_id', 'system_prompt'];\nfor (const key of requiredConfig) {\n  if (!config[key]) throw new Error('Chýba povinný parameter v liste config: ' + key);\n}\n\nconst splitList = (v) => s(v).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);\nconst boards = boardRows.map(r => ({\n  wp_category_id: s(r.wp_category_id),\n  wp_category_slug: s(r.wp_category_slug),\n  board_name: s(r.board_name),\n  board_service_id: s(r.board_service_id),\n  is_default: s(r.is_default).toUpperCase() === 'TRUE',\n  content_type: s(r.content_type).toLowerCase() || 'clanok',\n  cpt_slugs: splitList(r.cpt_slugs),\n  url_paths: splitList(r.url_paths)\n}));\n\nconst themes = themeRows.filter(r => s(r.active).toUpperCase() === 'TRUE').map(r => ({\n  theme_id: s(r.theme_id), bg_type: s(r.bg_type), bg_primary: s(r.bg_primary), bg_secondary: s(r.bg_secondary),\n  text_color: s(r.text_color), highlight_bg: s(r.highlight_bg), highlight_text: s(r.highlight_text),\n  card_bg: s(r.card_bg), card_border: s(r.card_border), card_title_color: s(r.card_title_color),\n  card_sub_color: s(r.card_sub_color), icon_bg: s(r.icon_bg), icon_color: s(r.icon_color)\n}));\n\nif (!themes.length) throw new Error('List themes nemá žiadnu aktívnu tému (active = TRUE)');\nif (!boards.length) throw new Error('List boards je prázdny (chýba mapovanie kategórií na boardy)');\n\nreturn [{ json: {\n  config,\n  wp_base_url: config.wp_base_url,\n  brand_name: config.brand_name,\n  boards,\n  themes,\n  test_latest_post: testLatest,\n  auto_publish: s(config.auto_publish).toUpperCase(),\n  batch_limit: Number(config.max_per_run || config.batch_limit || 1) || 1,\n  daily_cap: Number(config.daily_cap || 3) || 3\n} }];"
+      }
+    },
+    {
+      "id": "9216520c-e22d-46f0-ba22-88c3deceb42b",
+      "name": "NocoDB Load State",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        940,
+        0
+      ],
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "resource": "row",
+        "operation": "search",
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOCODB_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SOCIAL_POSTS_TABLE_ID"
+        },
+        "returnAll": false,
+        "limit": 1000,
+        "options": {}
+      },
+      "credentials": {
+        "nocoDbApiToken": {
+          "name": "NocoDB"
+        }
+      }
+    },
+    {
+      "id": "a615c92b-131e-4340-b127-5bfbdef6af79",
+      "name": "NocoDB Load Last Theme",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        1100,
+        180
+      ],
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "resource": "row",
+        "operation": "search",
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOCODB_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SOCIAL_POSTS_TABLE_ID"
+        },
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "sort": {
+            "property": [
+              {
+                "field": {
+                  "__rl": true,
+                  "mode": "id",
+                  "value": "Id"
+                },
+                "direction": "desc"
+              }
+            ]
+          }
+        }
+      },
+      "credentials": {
+        "nocoDbApiToken": {
+          "name": "NocoDB"
+        }
+      }
+    },
+    {
+      "id": "6ce57c51-3178-41e3-8c30-7f6f8de86b87",
+      "name": "Daily Cap & Date Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Pocet pinov za poslednych 24 h + hranica min_publish_date. Bezi pred fetchom z WP.\nconst settings = $('Parse Settings').first().json;\nconst cfg = settings.config || {};\nconst testMode = settings.test_latest_post === true;\nconst cap = Number(settings.daily_cap || cfg.daily_cap || 0) || 0;\nconst now = Date.now();\nconst WINDOW = 24 * 60 * 60 * 1000;\nconst unwrap = (j) => { const x = j || {}; if (x.fields && typeof x.fields === 'object') return Object.assign({ Id: x.id }, x.fields); return x; };\nconst rows = $input.all().map(i => unwrap(i.json)).filter(r => r.canonical_url || r.wp_post_id);\nconst isPin = (r) => String(r.platform || 'pinterest').toLowerCase() === 'pinterest';\nconst counted = (r) => ['ready', 'published'].indexOf(String(r.status || '').toLowerCase()) !== -1;\nconst ts = (r) => Date.parse(String(r.published_at || r.created_at || ''));\nconst last24 = rows.filter(r => isPin(r) && counted(r)).filter(r => { const t = ts(r); return !Number.isNaN(t) && (now - t) <= WINDOW; }).length;\nconst minRaw = String(cfg.min_publish_date || '').trim();\nconst minTs = minRaw ? Date.parse(minRaw) : NaN;\nreturn [{ json: Object.assign({}, settings, {\n  publishedLast24h: last24,\n  cap: cap,\n  blocked: testMode ? false : last24 >= cap,\n  minPublishDate: (testMode || Number.isNaN(minTs)) ? null : minTs,\n  totalRows: rows.length\n}) }];"
+      }
+    },
+    {
+      "id": "26df2f48-c993-4308-b891-8ea2a526b404",
+      "name": "Daily Cap OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cap-free",
+              "leftValue": "={{ $json.blocked }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "47331d93-2998-4765-ab1c-0b80b4373dea",
+      "name": "WP REST Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "position": [
+        1480,
+        -80
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.wp_base_url.replace(/\\/$/, '') }}/wp-json/wp/v2/posts?per_page=20&orderby=date&order=desc&status=publish&_fields=id,date,link,title,content,categories,type",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "3cde39be-e48f-4c06-86e1-e4158361d376",
+      "name": "Normalize & Filter New Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        -80
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Strictna canonical_url, stripHtml (2400), H2 osnova, filter podla post.date (nikdy nie modified), routing CPT/URL/kategoria -> board + content_type.\nconst settings = $('Parse Settings').first().json;\nconst cfg = settings.config || {};\nconst boards = settings.boards || [];\nconst testMode = settings.test_latest_post === true;\nconst minTs = $('Daily Cap & Date Guard').first().json.minPublishDate;\n\nconst stripHtml = (h) => String(h || '')\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '\"')\n  .replace(/&#8211;/g, '-').replace(/&#8217;/g, \"'\").replace(/&#8216;/g, \"'\")\n  .replace(/&[a-z]+;/gi, ' ').replace(/\\s+/g, ' ').trim();\n\nconst extractH2 = (html) => {\n  const out = [];\n  const re = /<h2[^>]*>([\\s\\S]*?)<\\/h2>/gi;\n  let m;\n  while ((m = re.exec(String(html || '')))) {\n    const t = stripHtml(m[1]);\n    if (t) out.push(t);\n  }\n  return out;\n};\n\n// Kľúč 2: striktná normalizácia URL (bez protokolu, www, query, anchora a koncového /).\nconst canon = (u) => {\n  let raw = String(u || '').trim();\n  try {\n    const withProto = /^[a-z]+:\\/\\//i.test(raw) ? raw : ('https://' + raw);\n    const x = new URL(withProto);\n    const host = x.hostname.toLowerCase().replace(/^www\\./, '');\n    const path = x.pathname.toLowerCase().replace(/\\/+$/, '');\n    return host + path;\n  } catch (e) {\n    return raw.toLowerCase().replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split(/[?#]/)[0].replace(/\\/+$/, '');\n  }\n};\n\nconst lower = (v) => String(v || '').trim().toLowerCase();\nconst ruleBoard = (contentType) => boards.find(b => lower(b.content_type) === contentType);\n\nconst pickBoard = (p) => {\n  const ids = (Array.isArray(p.categories) ? p.categories : []).map(String);\n  const postType = lower(p.type || p.post_type || 'post');\n  let urlPath = '';\n  try { urlPath = new URL(String(p.link || '')).pathname.toLowerCase(); } catch (e) { urlPath = lower(p.link); }\n  const pathHit = (b) => (b.url_paths || []).some(x => urlPath.indexOf(lower(x)) !== -1);\n  const cptHit = (b) => (b.cpt_slugs || []).indexOf(postType) !== -1;\n  // Pravidlo 1: Štúdie a projekty (CPT slug ALEBO URL cesta ALEBO WP kategória 525).\n  const studies = ruleBoard('studia');\n  if (studies && (cptHit(studies) || pathHit(studies) || ids.indexOf(String(studies.wp_category_id)) !== -1)) {\n    return Object.assign({}, studies, { content_type: 'studia', wp_category: studies.wp_category_slug });\n  }\n  // Pravidlo 2: Terminológia / Slovník (CPT slug ALEBO URL cesta ALEBO WP kategória 522).\n  const terms = ruleBoard('terminologia');\n  if (terms && (cptHit(terms) || pathHit(terms) || ids.indexOf(String(terms.wp_category_id)) !== -1)) {\n    return Object.assign({}, terms, { content_type: 'terminologia', wp_category: terms.wp_category_slug });\n  }\n  // Pravidlo 3: všetko ostatné -> Články z webu a blog (vrátane nezaradených).\n  for (const id of ids) {\n    const b = boards.find(x => String(x.wp_category_id) === id && x.board_service_id && lower(x.content_type) === 'clanok');\n    if (b) return Object.assign({}, b, { content_type: 'clanok', wp_category: b.wp_category_slug });\n  }\n  const defId = String(cfg.buffer_board_default || '');\n  const d = boards.find(x => String(x.board_service_id) === defId) || boards.find(x => x.is_default && x.board_service_id);\n  if (d) return Object.assign({}, d, { content_type: 'clanok', wp_category: 'nezaradene' });\n  return { wp_category: 'nezaradene', board_name: 'default', board_service_id: defId, content_type: 'clanok', wp_category_slug: 'nezaradene' };\n};\n\nconst out = [];\nfor (const p of $input.all().map(i => i.json || {})) {\n  if (!p || !p.id || !p.link) continue;\n  // Filter používa výhradne pôvodný dátum publikovania post.date, nikdy post.modified.\n  const t = Date.parse(String(p.date || ''));\n  if (!testMode && minTs !== null && !Number.isNaN(t) && t < minTs) continue;\n  const board = pickBoard(p);\n  const rawHtml = p.content && p.content.rendered ? p.content.rendered : '';\n  out.push({ json: {\n    wp_post_id: Number(p.id),\n    canonical_url: canon(p.link),\n    wp_title: stripHtml(p.title && p.title.rendered ? p.title.rendered : ''),\n    wp_h2: extractH2(rawHtml),\n    wp_content: stripHtml(rawHtml).slice(0, 2400),\n    wp_published_at: p.date,\n    post_type: lower(p.type || p.post_type || 'post'),\n    content_type: board.content_type || 'clanok',\n    wp_category: board.wp_category || board.wp_category_slug || 'nezaradene',\n    board_name: board.board_name,\n    board_service_id: board.board_service_id\n  } });\n}\nout.sort((a, b) => Date.parse(String(b.json.wp_published_at)) - Date.parse(String(a.json.wp_published_at)));\nreturn out;"
+      }
+    },
+    {
+      "id": "2b81bfe1-0d5c-44af-9ec6-62e3e641c6fc",
+      "name": "Deduplicate Against NocoDB",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        -80
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Dvojkľúčová deduplikácia: wp_post_id ALEBO striktne normalizovaná canonical_url + limit na batch_limit.\nconst settings = $('Parse Settings').first().json;\nconst cfg = settings.config || {};\nconst testMode = settings.test_latest_post === true;\nconst limit = Number(settings.batch_limit || cfg.batch_limit || cfg.max_per_run || 2) || 2;\nconst unwrap = (j) => { const x = j || {}; if (x.fields && typeof x.fields === 'object') return Object.assign({ Id: x.id }, x.fields); return x; };\nconst existing = $('NocoDB Load State').all().map(i => unwrap(i.json));\nconst strictCanon = (u) => {\n  let raw = String(u || '').trim();\n  try {\n    const withProto = /^[a-z]+:\\/\\//i.test(raw) ? raw : ('https://' + raw);\n    const x = new URL(withProto);\n    return x.hostname.toLowerCase().replace(/^www\\./, '') + x.pathname.toLowerCase().replace(/\\/+$/, '');\n  } catch (e) {\n    return raw.toLowerCase().replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split(/[?#]/)[0].replace(/\\/+$/, '');\n  }\n};\nconst postsRaw = $input.all().map(i => i.json || {}).filter(p => p.canonical_url);\n// Test rezim zamerne obchadza deduplikaciu, aby sa dal opakovat na poslednom clanku.\nif (testMode) return postsRaw.slice(0, 1).map(p => ({ json: p }));\nconst RENDERING_TTL = 30 * 60 * 1000;\nconst nowTs = Date.now();\nconst rowTime = (r) => {\n  const raw = r.created_at || r.CreatedAt || r.createdAt || '';\n  const t = Date.parse(String(raw).trim().replace(' ', 'T'));\n  return Number.isNaN(t) ? null : t;\n};\nconst isBlockingRow = (r) => {\n  const st = String(r.status || '').toLowerCase();\n  if (st === 'rendering') {\n    const t = rowTime(r);\n    // Self-healing: rendering blokuje iba ak je mladší ako 30 minút; starší je expirovaný.\n    return t !== null && (nowTs - t) < RENDERING_TTL;\n  }\n  return st === 'ready' || st === 'published';\n};\nconst activeRows = existing\n  .filter(r => String(r.platform || 'pinterest').toLowerCase() === 'pinterest')\n  .filter(isBlockingRow);\nconst seenIds = new Set(activeRows.map(r => String(r.wp_post_id === undefined || r.wp_post_id === null ? '' : r.wp_post_id).trim()).filter(Boolean));\nconst seenUrls = new Set(activeRows.map(r => strictCanon(r.canonical_url)).filter(Boolean));\nconst posts = postsRaw.filter(p => !seenIds.has(String(p.wp_post_id)) && !seenUrls.has(strictCanon(p.canonical_url)));\nreturn posts.slice(0, limit).map(p => ({ json: p }));"
+      }
+    },
+    {
+      "id": "9997a58f-7162-41eb-b9af-6f84bbff27f7",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2020,
+        -80
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "82d45997-588b-4849-9b98-6cac874623a0",
+      "name": "Select Theme Round-Robin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -160
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// No-Repeat Theme Selector: posledny riadok social_posts (sort=-id, limit=1) -> lastThemeId.\n// Dalsia tema je +1 modulo pocet aktivnych tem s tvrdou poistkou proti opakovaniu.\nconst settings = $('Parse Settings').first().json;\nconst themes = settings.themes || [];\nconst unwrap = (j) => { const x = j || {}; if (x.fields && typeof x.fields === 'object') return Object.assign({ Id: x.id }, x.fields); return x; };\nconst lastRows = $('NocoDB Load Last Theme').all().map(i => unwrap(i.json)).filter(r => r && (r.theme_id || r.Id));\nlet lastThemeId = lastRows.length ? String(lastRows[0].theme_id || '').trim() : '';\nif (!lastThemeId) {\n  const all = $('NocoDB Load State').all().map(i => unwrap(i.json)).filter(r => r && r.theme_id);\n  if (all.length) {\n    all.sort((a, b) => Number(a.Id !== undefined ? a.Id : (a.id || 0)) - Number(b.Id !== undefined ? b.Id : (b.id || 0)));\n    lastThemeId = String(all[all.length - 1].theme_id || '').trim();\n  }\n}\nconst lastIdx = themes.findIndex(t => t.theme_id === lastThemeId);\nlet nextIdx = lastIdx === -1 ? 0 : (lastIdx + 1) % themes.length;\nlet selected = themes[nextIdx] || themes[0];\nlet guard = 0;\nwhile (selected.theme_id === lastThemeId && themes.length > 1 && guard < themes.length) {\n  nextIdx = (nextIdx + 1) % themes.length;\n  selected = themes[nextIdx];\n  guard++;\n}\nreturn [{ json: Object.assign({}, $json, { theme_id: selected.theme_id, theme: selected, last_theme_id: lastThemeId }) }];"
+      }
+    },
+    {
+      "id": "3e28772c-b70f-4a12-90e0-e9bf145b847d",
+      "name": "Build AI Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2380,
+        -160
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "const settings = $('Parse Settings').first().json;\nconst cfg = settings.config || {};\nconst it = $json;\nconst h2 = Array.isArray(it.wp_h2) ? it.wp_h2.filter(Boolean) : [];\nconst outline = h2.length ? h2.map((t, i) => (i + 1) + '. ' + t).join('\\n') : '(článok nemá H2 podnadpisy)';\nconst userMsg = 'H1 NADPIS ČLÁNKU (HLAVNÁ TÉMA, KTOREJ SA MUSÍ DRŽAŤ HEADLINE): ' + String(it.wp_title || '') + '\\nTYP OBSAHU: ' + String(it.content_type || 'clanok') + '\\nKATEGÓRIA: ' + String(it.wp_category || 'nezaradene') + '\\n\\nÚVOD A ŠTRUKTÚRA ČLÁNKU (H2 PODNADPISY + TEXT):\\nH2 PODNADPISY (OSNOVA):\\n' + outline + '\\n\\nTEXT (prvých 2400 znakov):\\n' + String(it.wp_content || '').slice(0, 2400);\nconst aiBody = {\n  model: cfg.openrouter_model,\n  temperature: Number(cfg.openrouter_temperature),\n  messages: [\n    { role: 'system', content: String(cfg.system_prompt || '') },\n    { role: 'user', content: userMsg }\n  ],\n  response_format: { type: 'json_object' }\n};\nreturn [{ json: Object.assign({}, it, { userMsg, aiBody }) }];"
+      }
+    },
+    {
+      "id": "8fc136ef-44e0-44d9-8196-36a5ebacfb97",
+      "name": "AI Pin Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "position": [
+        2560,
+        -160
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "contentType": "json",
+        "method": "POST",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.aiBody }}",
+        "sendBody": true,
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "id": "6b6629c5-65ff-440e-b988-907787a9d502",
+      "name": "Parse & Validate AI JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2740,
+        -160
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ICONS = ['x-grid','lock','bolt','chart','check','gear','search','layers'];\nconst HASHTAG_DIACRITICS = /[áäčďéíĺľňóôŕšťúýž]/i;\nconst clean = (v) => String(v === undefined || v === null ? '' : v).replace(/\\r\\n/g, '\\n').trim();\nconst len = (v) => clean(v).length;\nfunction extractContent(resp) {\n  const r = resp || {};\n  const c = (r.choices && r.choices[0] && r.choices[0].message) ? (r.choices[0].message.content || '') : '';\n  return String(c).trim();\n}\nfunction repairJSON(raw) {\n  let s = String(raw || '').replace(/^\\uFEFF/, '').trim();\n  // 1) markdown fences\n  s = s.replace(/```json/gi, '').replace(/```/g, '').trim();\n  // 2) substring from first { to last }\n  const first = s.indexOf('{');\n  const last = s.lastIndexOf('}');\n  if (first !== -1 && last > first) s = s.slice(first, last + 1);\n  // 3) typographic quotes outside strings -> straight double quote\n  let out = '';\n  let inStr = false;\n  for (let i = 0; i < s.length; i++) {\n    const ch = s[i];\n    if (ch === '\"') { inStr = !inStr; out += ch; continue; }\n    if (ch === '“' || ch === '”' || ch === '„' || ch === '‟') {\n      if (!inStr) { inStr = true; out += '\"'; continue; }\n      let j = i + 1;\n      while (j < s.length && /\\s/.test(s[j])) j++;\n      const nx = s[j] || '';\n      if (nx === ',' || nx === '}' || nx === ']' || nx === ':') { inStr = false; out += '\"'; continue; }\n      out += ch; continue;\n    }\n    out += ch;\n  }\n  // 4) trailing commas before } or ] outside strings\n  let fixed = '';\n  inStr = false;\n  let esc = false;\n  for (let i = 0; i < out.length; i++) {\n    const ch = out[i];\n    if (inStr) {\n      fixed += ch;\n      if (esc) esc = false;\n      else if (ch === '\\\\') esc = true;\n      else if (ch === '\"') inStr = false;\n      continue;\n    }\n    if (ch === '\"') { inStr = true; fixed += ch; continue; }\n    if (ch === ',') {\n      let j = i + 1;\n      while (j < out.length && /\\s/.test(out[j])) j++;\n      if (out[j] === '}' || out[j] === ']') continue;\n    }\n    fixed += ch;\n  }\n  return fixed.trim();\n}\nfunction truncateAtWord(v, max) {\n  const s = clean(v).replace(/\\s+/g, ' ');\n  if (s.length <= max) return s;\n  const cut = s.slice(0, max + 1);\n  const sp = cut.lastIndexOf(' ');\n  const base = sp >= Math.floor(max * 0.5) ? cut.slice(0, sp) : s.slice(0, max);\n  return base.replace(/[\\s,.;:!?-]+$/, '').trim();\n}\nfunction sanitizeHeadline(v) {\n  let s = clean(v).replace(/\\s+/g, ' ');\n  let stars = 0;\n  for (let i = 0; i < s.length; i++) if (s[i] === '*') stars++;\n  if (stars % 2 === 1) {\n    const p = s.lastIndexOf('*');\n    if (p !== -1) s = s.slice(0, p) + s.slice(p + 1);\n  }\n  let seen = 0;\n  let out = '';\n  for (let i = 0; i < s.length; i++) {\n    const ch = s[i];\n    if (ch === '*') { seen++; if (seen <= 4) out += ch; } else out += ch;\n  }\n  out = out.replace(/\\s+/g, ' ').replace(/\\s+([,.;:!?])/g, '$1').trim();\n  out = truncateAtWord(out, 44);\n  stars = 0;\n  for (let i = 0; i < out.length; i++) if (out[i] === '*') stars++;\n  if (stars % 2 === 1) {\n    const p = out.lastIndexOf('*');\n    if (p !== -1) out = (out.slice(0, p) + out.slice(p + 1)).replace(/\\s+/g, ' ').trim();\n  }\n  return out;\n}\nfunction validate(raw) {\n  const errs = [];\n  let parsed = null;\n  const text = repairJSON(raw);\n  if (!text) { errs.push('AI vrátil prázdnu odpoveď.'); return { ok: false, errs, parsed: null, raw: text }; }\n  try { parsed = JSON.parse(text); } catch (e) { errs.push('AI nevrátil platný JSON: ' + text.slice(0, 200)); return { ok: false, errs, parsed: null, raw: text }; }\n  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { errs.push('AI nevrátil JSON objekt.'); return { ok: false, errs, parsed: null, raw: text }; }\n  parsed.headline = sanitizeHeadline(parsed.headline);\n  parsed.card1_title = truncateAtWord(parsed.card1_title, 24);\n  parsed.card1_subtitle = truncateAtWord(parsed.card1_subtitle, 56);\n  parsed.card2_title = truncateAtWord(parsed.card2_title, 24);\n  parsed.card2_subtitle = truncateAtWord(parsed.card2_subtitle, 56);\n  parsed.pin_title = truncateAtWord(parsed.pin_title, 65);\n  parsed.pin_description = truncateAtWord(parsed.pin_description, 285);\n  const need = ['headline','card1_title','card1_subtitle','card2_title','card2_subtitle','card1_icon','card2_icon','pin_title','pin_description'];\n  for (const k of need) if (!clean(parsed[k])) errs.push('Chýba pole ' + k + '.');\n  if (len(parsed.headline) < 24 || len(parsed.headline) > 44) errs.push('headline má ' + len(parsed.headline) + ' znakov, musí mať 24–44.');\n  if (!/\\*[^*]+\\*/.test(clean(parsed.headline))) errs.push('headline musí obsahovať aspoň jedno *zvýraznené* slovo.');\n  if (len(parsed.card1_title) < 12 || len(parsed.card1_title) > 24) errs.push('card1_title má ' + len(parsed.card1_title) + ' znakov, musí mať 12–24.');\n  if (len(parsed.card1_subtitle) < 30 || len(parsed.card1_subtitle) > 56) errs.push('card1_subtitle má ' + len(parsed.card1_subtitle) + ' znakov, musí mať 30–56.');\n  if (len(parsed.card2_title) < 12 || len(parsed.card2_title) > 24) errs.push('card2_title má ' + len(parsed.card2_title) + ' znakov, musí mať 12–24.');\n  if (len(parsed.card2_subtitle) < 30 || len(parsed.card2_subtitle) > 56) errs.push('card2_subtitle má ' + len(parsed.card2_subtitle) + ' znakov, musí mať 30–56.');\n  if (len(parsed.pin_title) < 42 || len(parsed.pin_title) > 65) errs.push('pin_title má ' + len(parsed.pin_title) + ' znakov, musí mať 42–65.');\n  const pd = len(parsed.pin_description);\n  if (pd < 170 || pd > 285) errs.push('pin_description má ' + pd + ' znakov, musí mať 170–285.');\n  const tags = (String(parsed.pin_description || '').match(/#[^\\s#]+/g) || []);\n  if (tags.length > 1) errs.push('pin_description má ' + tags.length + ' hashtagov, max 1.');\n  for (const t of tags) if (HASHTAG_DIACRITICS.test(t)) errs.push('Hashtag ' + t + ' obsahuje diakritiku.');\n  const allText = need.filter(k => k.indexOf('_icon') === -1).map(k => clean(parsed[k])).join(' ');\n  if (/[—–]/.test(allText)) errs.push('Texty obsahujú dlhú pomlčku (— alebo –).');\n  if (/\\b(nebo|pokud|navíc|jelikož|ohledně|stávající)\\b/i.test(allText)) errs.push('Texty obsahujú čechizmus.');\n  const bannedOpen = /^(zistite, ako|v tomto článku nájdete|v dnešnom digitálnom svete|ponorte sa do|nie je žiadnym tajomstvom|posuňte svoj biznis)/i;\n  if (bannedOpen.test(clean(parsed.pin_description))) errs.push('pin_description začína zakázanou AI šablónou.');\n  parsed.card1_icon = ICONS.indexOf(clean(parsed.card1_icon)) !== -1 ? clean(parsed.card1_icon) : 'x-grid';\n  parsed.card2_icon = ICONS.indexOf(clean(parsed.card2_icon)) !== -1 ? clean(parsed.card2_icon) : 'bolt';\n  return { ok: errs.length === 0, errs, parsed, raw: text };\n}\nfunction retryBody(aiBody, raw, errs, userMsg) {\n  return {\n    model: aiBody.model,\n    temperature: aiBody.temperature,\n    messages: [\n      aiBody.messages[0],\n      { role: 'user', content: userMsg },\n      { role: 'assistant', content: String(raw || '').slice(0, 1500) },\n      { role: 'user', content: 'Predchádzajúca odpoveď nevyhovuje: ' + errs.join(' ') + ' Vráť VÝLUČNE platný JSON s rovnakými kľúčmi a striktne dodrž maximálne dĺžky.' }\n    ],\n    response_format: { type: 'json_object' }\n  };\n}\nconst request = $('Build AI Request').first().json;\nconst raw = extractContent($json);\nconst v = validate(raw);\nreturn [{ json: { ok: v.ok, errors: v.errs, parsed: v.parsed, raw, userMsg: request.userMsg, aiBody: request.aiBody, aiRetryBody: v.ok ? null : retryBody(request.aiBody, raw, v.errs, request.userMsg), loop: $('Select Theme Round-Robin').first().json } }];"
+      }
+    },
+    {
+      "id": "3117deb7-cfec-44ce-bced-b461c0ad0d2a",
+      "name": "AI Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2920,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "ai-ok",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "6b1f54f1-3ab9-4475-8c7a-baed8d59a30e",
+      "name": "AI Retry",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "position": [
+        3100,
+        -260
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "contentType": "json",
+        "method": "POST",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.aiRetryBody }}",
+        "sendBody": true,
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "id": "3b1f372c-8cc6-4f69-9f4d-b31761e40e42",
+      "name": "Parse Retry AI JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3280,
+        -260
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ICONS = ['x-grid','lock','bolt','chart','check','gear','search','layers'];\nconst HASHTAG_DIACRITICS = /[áäčďéíĺľňóôŕšťúýž]/i;\nconst clean = (v) => String(v === undefined || v === null ? '' : v).replace(/\\r\\n/g, '\\n').trim();\nconst len = (v) => clean(v).length;\nfunction extractContent(resp) {\n  const r = resp || {};\n  const c = (r.choices && r.choices[0] && r.choices[0].message) ? (r.choices[0].message.content || '') : '';\n  return String(c).trim();\n}\nfunction repairJSON(raw) {\n  let s = String(raw || '').replace(/^\\uFEFF/, '').trim();\n  // 1) markdown fences\n  s = s.replace(/```json/gi, '').replace(/```/g, '').trim();\n  // 2) substring from first { to last }\n  const first = s.indexOf('{');\n  const last = s.lastIndexOf('}');\n  if (first !== -1 && last > first) s = s.slice(first, last + 1);\n  // 3) typographic quotes outside strings -> straight double quote\n  let out = '';\n  let inStr = false;\n  for (let i = 0; i < s.length; i++) {\n    const ch = s[i];\n    if (ch === '\"') { inStr = !inStr; out += ch; continue; }\n    if (ch === '“' || ch === '”' || ch === '„' || ch === '‟') {\n      if (!inStr) { inStr = true; out += '\"'; continue; }\n      let j = i + 1;\n      while (j < s.length && /\\s/.test(s[j])) j++;\n      const nx = s[j] || '';\n      if (nx === ',' || nx === '}' || nx === ']' || nx === ':') { inStr = false; out += '\"'; continue; }\n      out += ch; continue;\n    }\n    out += ch;\n  }\n  // 4) trailing commas before } or ] outside strings\n  let fixed = '';\n  inStr = false;\n  let esc = false;\n  for (let i = 0; i < out.length; i++) {\n    const ch = out[i];\n    if (inStr) {\n      fixed += ch;\n      if (esc) esc = false;\n      else if (ch === '\\\\') esc = true;\n      else if (ch === '\"') inStr = false;\n      continue;\n    }\n    if (ch === '\"') { inStr = true; fixed += ch; continue; }\n    if (ch === ',') {\n      let j = i + 1;\n      while (j < out.length && /\\s/.test(out[j])) j++;\n      if (out[j] === '}' || out[j] === ']') continue;\n    }\n    fixed += ch;\n  }\n  return fixed.trim();\n}\nfunction truncateAtWord(v, max) {\n  const s = clean(v).replace(/\\s+/g, ' ');\n  if (s.length <= max) return s;\n  const cut = s.slice(0, max + 1);\n  const sp = cut.lastIndexOf(' ');\n  const base = sp >= Math.floor(max * 0.5) ? cut.slice(0, sp) : s.slice(0, max);\n  return base.replace(/[\\s,.;:!?-]+$/, '').trim();\n}\nfunction sanitizeHeadline(v) {\n  let s = clean(v).replace(/\\s+/g, ' ');\n  let stars = 0;\n  for (let i = 0; i < s.length; i++) if (s[i] === '*') stars++;\n  if (stars % 2 === 1) {\n    const p = s.lastIndexOf('*');\n    if (p !== -1) s = s.slice(0, p) + s.slice(p + 1);\n  }\n  let seen = 0;\n  let out = '';\n  for (let i = 0; i < s.length; i++) {\n    const ch = s[i];\n    if (ch === '*') { seen++; if (seen <= 4) out += ch; } else out += ch;\n  }\n  out = out.replace(/\\s+/g, ' ').replace(/\\s+([,.;:!?])/g, '$1').trim();\n  out = truncateAtWord(out, 44);\n  stars = 0;\n  for (let i = 0; i < out.length; i++) if (out[i] === '*') stars++;\n  if (stars % 2 === 1) {\n    const p = out.lastIndexOf('*');\n    if (p !== -1) out = (out.slice(0, p) + out.slice(p + 1)).replace(/\\s+/g, ' ').trim();\n  }\n  return out;\n}\nfunction validate(raw) {\n  const errs = [];\n  let parsed = null;\n  const text = repairJSON(raw);\n  if (!text) { errs.push('AI vrátil prázdnu odpoveď.'); return { ok: false, errs, parsed: null, raw: text }; }\n  try { parsed = JSON.parse(text); } catch (e) { errs.push('AI nevrátil platný JSON: ' + text.slice(0, 200)); return { ok: false, errs, parsed: null, raw: text }; }\n  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { errs.push('AI nevrátil JSON objekt.'); return { ok: false, errs, parsed: null, raw: text }; }\n  parsed.headline = sanitizeHeadline(parsed.headline);\n  parsed.card1_title = truncateAtWord(parsed.card1_title, 24);\n  parsed.card1_subtitle = truncateAtWord(parsed.card1_subtitle, 56);\n  parsed.card2_title = truncateAtWord(parsed.card2_title, 24);\n  parsed.card2_subtitle = truncateAtWord(parsed.card2_subtitle, 56);\n  parsed.pin_title = truncateAtWord(parsed.pin_title, 65);\n  parsed.pin_description = truncateAtWord(parsed.pin_description, 285);\n  const need = ['headline','card1_title','card1_subtitle','card2_title','card2_subtitle','card1_icon','card2_icon','pin_title','pin_description'];\n  for (const k of need) if (!clean(parsed[k])) errs.push('Chýba pole ' + k + '.');\n  if (len(parsed.headline) < 24 || len(parsed.headline) > 44) errs.push('headline má ' + len(parsed.headline) + ' znakov, musí mať 24–44.');\n  if (!/\\*[^*]+\\*/.test(clean(parsed.headline))) errs.push('headline musí obsahovať aspoň jedno *zvýraznené* slovo.');\n  if (len(parsed.card1_title) < 12 || len(parsed.card1_title) > 24) errs.push('card1_title má ' + len(parsed.card1_title) + ' znakov, musí mať 12–24.');\n  if (len(parsed.card1_subtitle) < 30 || len(parsed.card1_subtitle) > 56) errs.push('card1_subtitle má ' + len(parsed.card1_subtitle) + ' znakov, musí mať 30–56.');\n  if (len(parsed.card2_title) < 12 || len(parsed.card2_title) > 24) errs.push('card2_title má ' + len(parsed.card2_title) + ' znakov, musí mať 12–24.');\n  if (len(parsed.card2_subtitle) < 30 || len(parsed.card2_subtitle) > 56) errs.push('card2_subtitle má ' + len(parsed.card2_subtitle) + ' znakov, musí mať 30–56.');\n  if (len(parsed.pin_title) < 42 || len(parsed.pin_title) > 65) errs.push('pin_title má ' + len(parsed.pin_title) + ' znakov, musí mať 42–65.');\n  const pd = len(parsed.pin_description);\n  if (pd < 170 || pd > 285) errs.push('pin_description má ' + pd + ' znakov, musí mať 170–285.');\n  const tags = (String(parsed.pin_description || '').match(/#[^\\s#]+/g) || []);\n  if (tags.length > 1) errs.push('pin_description má ' + tags.length + ' hashtagov, max 1.');\n  for (const t of tags) if (HASHTAG_DIACRITICS.test(t)) errs.push('Hashtag ' + t + ' obsahuje diakritiku.');\n  const allText = need.filter(k => k.indexOf('_icon') === -1).map(k => clean(parsed[k])).join(' ');\n  if (/[—–]/.test(allText)) errs.push('Texty obsahujú dlhú pomlčku (— alebo –).');\n  if (/\\b(nebo|pokud|navíc|jelikož|ohledně|stávající)\\b/i.test(allText)) errs.push('Texty obsahujú čechizmus.');\n  const bannedOpen = /^(zistite, ako|v tomto článku nájdete|v dnešnom digitálnom svete|ponorte sa do|nie je žiadnym tajomstvom|posuňte svoj biznis)/i;\n  if (bannedOpen.test(clean(parsed.pin_description))) errs.push('pin_description začína zakázanou AI šablónou.');\n  parsed.card1_icon = ICONS.indexOf(clean(parsed.card1_icon)) !== -1 ? clean(parsed.card1_icon) : 'x-grid';\n  parsed.card2_icon = ICONS.indexOf(clean(parsed.card2_icon)) !== -1 ? clean(parsed.card2_icon) : 'bolt';\n  return { ok: errs.length === 0, errs, parsed, raw: text };\n}\nfunction retryBody(aiBody, raw, errs, userMsg) {\n  return {\n    model: aiBody.model,\n    temperature: aiBody.temperature,\n    messages: [\n      aiBody.messages[0],\n      { role: 'user', content: userMsg },\n      { role: 'assistant', content: String(raw || '').slice(0, 1500) },\n      { role: 'user', content: 'Predchádzajúca odpoveď nevyhovuje: ' + errs.join(' ') + ' Vráť VÝLUČNE platný JSON s rovnakými kľúčmi a striktne dodrž maximálne dĺžky.' }\n    ],\n    response_format: { type: 'json_object' }\n  };\n}\nconst first = $('Parse & Validate AI JSON').first().json;\nconst raw = extractContent($json);\nconst v = validate(raw);\nreturn [{ json: { ok: v.ok, errors: v.errs, parsed: v.parsed, raw, loop: first.loop, aiBody: first.aiBody } }];"
+      }
+    },
+    {
+      "id": "fe6eec34-d24d-4e76-99c8-891ea206bb4e",
+      "name": "Retry Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3460,
+        -260
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "retry-ok",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "402a793f-76bc-4da3-bf3d-f4655877c6bb",
+      "name": "Build Social Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        -160
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Plochy objekt presne podla stlpcov tabulky social_posts (autoMapInputData).\nconst it = $json.parsed ? $json : $('Parse Retry AI JSON').first().json;\nconst settings = $('Parse Settings').first().json;\nconst testMode = settings.test_latest_post === true;\nconst loop = it.loop || $('Select Theme Round-Robin').first().json;\nconst theme = $('Select Theme Round-Robin').first().json.theme || {};\nconst p = it.parsed || {};\nconst iso = (v) => { const t = Date.parse(String(v || '')); return Number.isNaN(t) ? null : new Date(t).toISOString(); };\nreturn [{ json: {\n  wp_post_id: Number(loop.wp_post_id),\n  canonical_url: String(loop.canonical_url),\n  wp_title: String(loop.wp_title),\n  wp_category: String(loop.wp_category || ''),\n  wp_published_at: iso(loop.wp_published_at),\n  platform: 'pinterest',\n  status: testMode ? 'test_dry_run' : 'rendering',\n  theme_id: String(theme.theme_id || ''),\n  headline: String(p.headline || ''),\n  card1_title: String(p.card1_title || ''),\n  card1_subtitle: String(p.card1_subtitle || ''),\n  card2_title: String(p.card2_title || ''),\n  card2_subtitle: String(p.card2_subtitle || ''),\n  card1_icon: String(p.card1_icon || 'x-grid'),\n  card2_icon: String(p.card2_icon || 'bolt'),\n  pin_title: String(p.pin_title || ''),\n  pin_description: String(p.pin_description || ''),\n  board_service_id: String(loop.board_service_id || '')\n} }];"
+      }
+    },
+    {
+      "id": "f0fcca73-1964-415d-b490-2325d1ef554c",
+      "name": "NocoDB Reload Before Insert",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        3820,
+        -160
+      ],
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "resource": "row",
+        "operation": "search",
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOCODB_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SOCIAL_POSTS_TABLE_ID"
+        },
+        "returnAll": false,
+        "limit": 1000,
+        "options": {}
+      },
+      "credentials": {
+        "nocoDbApiToken": {
+          "name": "NocoDB"
+        }
+      }
+    },
+    {
+      "id": "084d0d61-599f-49b1-a288-d11e58d0fef9",
+      "name": "Anti-Race Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4000,
+        -160
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Posledná kontrola pred NocoDB Insert Rendering: wp_post_id ALEBO strict canonical_url v active statusoch.\nconst row = $('Build Social Row').first().json;\nconst settings = $('Parse Settings').first().json;\nif (settings.test_latest_post === true) return [{ json: row }];\nconst unwrap = (j) => { const x = j || {}; if (x.fields && typeof x.fields === 'object') return Object.assign({ Id: x.id }, x.fields); return x; };\nconst strictCanon = (u) => {\n  let raw = String(u || '').trim();\n  try {\n    const withProto = /^[a-z]+:\\/\\//i.test(raw) ? raw : ('https://' + raw);\n    const x = new URL(withProto);\n    return x.hostname.toLowerCase().replace(/^www\\./, '') + x.pathname.toLowerCase().replace(/\\/+$/, '');\n  } catch (e) {\n    return raw.toLowerCase().replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split(/[?#]/)[0].replace(/\\/+$/, '');\n  }\n};\nconst existing = $('NocoDB Reload Before Insert').all().map(i => unwrap(i.json));\nconst RENDERING_TTL = 30 * 60 * 1000;\nconst nowTs = Date.now();\nconst rowTime = (r) => {\n  const raw = r.created_at || r.CreatedAt || r.createdAt || '';\n  const t = Date.parse(String(raw).trim().replace(' ', 'T'));\n  return Number.isNaN(t) ? null : t;\n};\nconst isBlockingRow = (r) => {\n  const st = String(r.status || '').toLowerCase();\n  if (st === 'rendering') {\n    const t = rowTime(r);\n    return t !== null && (nowTs - t) < RENDERING_TTL;\n  }\n  return st === 'ready' || st === 'published';\n};\nconst targetId = String(row.wp_post_id);\nconst targetUrl = strictCanon(row.canonical_url);\nconst dup = existing.some(r =>\n  String(r.platform || 'pinterest').toLowerCase() === 'pinterest' &&\n  isBlockingRow(r) &&\n  (String(r.wp_post_id === undefined || r.wp_post_id === null ? '' : r.wp_post_id).trim() === targetId || strictCanon(r.canonical_url) === targetUrl)\n);\nif (dup) return [];\nreturn [{ json: row }];"
+      }
+    },
+    {
+      "id": "6edbef13-bac2-4e85-94e5-e8c5a0cd1829",
+      "name": "NocoDB Insert Rendering",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        3820,
+        -160
+      ],
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "resource": "row",
+        "operation": "create",
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOCODB_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SOCIAL_POSTS_TABLE_ID"
+        },
+        "dataToSend": "mapWithFields",
+        "fieldsMapper": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "wp_post_id": "={{ $json.wp_post_id }}",
+            "canonical_url": "={{ $json.canonical_url }}",
+            "wp_title": "={{ $json.wp_title }}",
+            "wp_category": "={{ $json.wp_category }}",
+            "wp_published_at": "={{ $json.wp_published_at }}",
+            "platform": "={{ $json.platform }}",
+            "status": "={{ $json.status }}",
+            "theme_id": "={{ $json.theme_id }}",
+            "headline": "={{ $json.headline }}",
+            "card1_title": "={{ $json.card1_title }}",
+            "card1_subtitle": "={{ $json.card1_subtitle }}",
+            "card2_title": "={{ $json.card2_title }}",
+            "card2_subtitle": "={{ $json.card2_subtitle }}",
+            "card1_icon": "={{ $json.card1_icon }}",
+            "card2_icon": "={{ $json.card2_icon }}",
+            "pin_title": "={{ $json.pin_title }}",
+            "pin_description": "={{ $json.pin_description }}",
+            "board_service_id": "={{ $json.board_service_id }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "nocoDbApiToken": {
+          "name": "NocoDB"
+        }
+      }
+    },
+    {
+      "id": "4caaeb79-accd-4281-a781-6716466111c2",
+      "name": "Build Zvid Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4000,
+        -160
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Zvid 4:5 brand card payload: 5 textových polí + ikony + témy (snake_case kontrakt).\nconst ICONS = {\"x-grid\":\"<g transform=\\\"scale(0.375)\\\"><path d=\\\"M17 9h28a11 11 0 0 1 11 11v24a11 11 0 0 1-11 11h-28a11 11 0 0 1-11-11v-24a11 11 0 0 1 11-11z\\\" fill=\\\"none\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"5.5\\\" stroke-linejoin=\\\"round\\\" stroke-linecap=\\\"round\\\"/><path d=\\\"M14 14h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3v-10a3 3 0 0 1 3-3z\\\" fill=\\\"currentColor\\\"/><path d=\\\"M32 12l0 39.75\\\" fill=\\\"none\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"5.5\\\" stroke-linejoin=\\\"round\\\" stroke-linecap=\\\"round\\\"/><path d=\\\"M9.5 33l42.25 0\\\" fill=\\\"none\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"5.5\\\" stroke-linejoin=\\\"round\\\" stroke-linecap=\\\"round\\\"/><path d=\\\"M38.5 39.5l8.5 8.5\\\" fill=\\\"none\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"5.5\\\" stroke-linejoin=\\\"round\\\" stroke-linecap=\\\"round\\\"/><path d=\\\"M47 39.5l-8.5 8.5\\\" fill=\\\"none\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"5.5\\\" stroke-linejoin=\\\"round\\\" stroke-linecap=\\\"round\\\"/></g>\",\"lock\":\"<g transform=\\\"scale(0.375)\\\"><path d=\\\"M21 29h22a8 8 0 0 1 8 8v12a8 8 0 0 1-8 8h-22a8 8 0 0 1-8-8v-12a8 8 0 0 1 8-8z\\\" fill=\\\"currentColor\\\"/><path d=\\\"M32 34a4.6 4.6 0 1 1 0 9.2 4.6 4.6 0 1 1 0-9.2z m-2.4 6l4.8 0 1 9-6.8 0z\\\" fill=\\\"#D91448\\\"/><path d=\\\"M22 31v-12a10 10 0 0 1 20 0v12\\\" fill=\\\"none\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"6.5\\\" stroke-linecap=\\\"round\\\"/></g>\",\"bolt\":\"<path d=\\\"M13 2 4 14h7l-1 8 9-12h-7z\\\"/>\",\"search\":\"<circle cx=\\\"11\\\" cy=\\\"11\\\" r=\\\"7\\\"/><path d=\\\"m16 16 5 5\\\"/>\",\"chart\":\"<path d=\\\"M4 20h16\\\"/><path d=\\\"M7 20V10\\\"/><path d=\\\"M12 20V4\\\"/><path d=\\\"M17 20v-7\\\"/>\",\"check\":\"<path d=\\\"m4 12 5 5L20 6\\\"/>\",\"gear\":\"<circle cx=\\\"12\\\" cy=\\\"12\\\" r=\\\"3\\\"/><path d=\\\"M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1\\\"/>\",\"layers\":\"<path d=\\\"m12 2 9 5-9 5-9-5z\\\"/><path d=\\\"m3 12 9 5 9-5\\\"/><path d=\\\"m3 17 9 5 9-5\\\"/>\"};\nconst svg = (name) => {\n  const body = ICONS[name] || ICONS['x-grid'];\n  return '<svg viewBox=\"0 0 24 24\" width=\"90\" height=\"90\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block;width:90px;height:90px\">' + body + '</svg>';\n};\nconst esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst row = $('Build Social Row').first().json;\nconst theme = $('Select Theme Round-Robin').first().json.theme || {};\nconst cfg = ($('Parse Settings').first().json.config) || {};\nconst hl = (t) => {\n  const style = 'display:inline-block;background:' + t.highlight_bg + ';color:' + t.highlight_text + ';padding:10px 20px;line-height:84px;margin-left:3px;transform:rotate(1.5deg);transform-origin:left top';\n  return '<div style=\"line-height:100px\">' + esc(row.headline).replace(/\\*([^*]+)\\*/g, (m, w) => '<span style=\"' + style + '\">' + w + '</span>') + '</div>';\n};\nconst variables = {\n  headline: hl(theme),\n  card1_title: esc(row.card1_title),\n  card1_subtitle: esc(row.card1_subtitle),\n  card2_title: esc(row.card2_title),\n  card2_subtitle: esc(row.card2_subtitle),\n  card1_icon: svg(row.card1_icon),\n  card2_icon: svg(row.card2_icon),\n  bg_type: theme.bg_type,\n  bg_primary: theme.bg_primary,\n  bg_secondary: theme.bg_secondary,\n  text_color: theme.text_color,\n  highlight_bg: theme.highlight_bg,\n  highlight_text: theme.highlight_text,\n  card_bg: theme.card_bg,\n  card_border: theme.card_border,\n  card_title_color: theme.card_title_color,\n  card_sub_color: theme.card_sub_color,\n  icon_bg: theme.icon_bg,\n  icon_color: theme.icon_color,\n  bg_grid: theme.bg_type === 'grid' ? 'block' : 'none',\n  bg_dots: theme.bg_type === 'dots' ? 'block' : 'none',\n  bg_diagonal: theme.bg_type === 'diagonal' ? 'block' : 'none',\n  bg_glow: theme.bg_type === 'glow' ? 'block' : 'none'\n};\nconst saved = $json || {};\nconst testMode = $('Parse Settings').first().json.test_latest_post === true;\nconst rowId = saved.Id !== undefined ? saved.Id : (saved.id !== undefined ? saved.id : null);\nreturn [{ json: {\n  rowId,\n  row,\n  theme,\n  zvidBody: {\n    template: String(cfg.zvid_template_id || ''),\n    variables,\n    idempotencyKey: testMode ? ('brand-test-' + row.wp_post_id + '-' + row.theme_id) : ('brand-wp-' + row.wp_post_id + '-v1')\n  }\n} }];"
+      }
+    },
+    {
+      "id": "f7f2196e-c56f-4c0d-ae77-372a2e9c3ffe",
+      "name": "Zvid Submit Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
+      "position": [
+        4180,
+        -160
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "contentType": "json",
+        "method": "POST",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.zvidBody }}",
+        "sendBody": true,
+        "url": "https://api.zvid.io/api/render/image/api-key",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Zvid API"
+        }
+      }
+    },
+    {
+      "id": "0e86111c-c617-4674-a01c-aff52cf38568",
+      "name": "Wait 5s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4360,
+        -160
+      ],
+      "parameters": {
+        "amount": 5,
+        "resume": "timeInterval",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "df184bcc-0e96-47c0-94de-182825340478",
+      "name": "Zvid Poll Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "position": [
+        4540,
+        -160
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "GET",
+        "url": "=https://api.zvid.io/api/jobs/{{ $('Zvid Submit Image').first().json.jobId || $('Zvid Submit Image').first().json.id }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Zvid API"
+        }
+      }
+    },
+    {
+      "id": "63b5b6dc-d778-4b59-9985-ffb65c350492",
+      "name": "Check Render State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4720,
+        -160
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Polling: max 6 pokusov ($runIndex je pocitadlo behov tohto uzla v slucke).\nconst r = $json || {};\nconst status = String(r.status || r.state || '');\nconst url = String((r.result && r.result.url) || r.url || '');\nconst ready = status === 'completed' && url.indexOf('https://cdn.zvid.io/') === 0;\nconst attempt = Number($runIndex || 0) + 1;\nconst submit = $('Zvid Submit Image').first().json || {};\nconst jobId = String(r.id || r.jobId || submit.jobId || submit.id || '');\nreturn [{ json: { ready, attempt, attemptsMax: 6, status, render_url: url, jobId } }];"
+      }
+    },
+    {
+      "id": "e90842d7-0eb1-47bf-848d-fdbf35f9bd23",
+      "name": "Render Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4900,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "render-ready",
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "16cd4378-1c42-4ab2-811f-7d4e3b1cf925",
+      "name": "Attempts Left?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4900,
+        40
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "attempts-left",
+              "leftValue": "={{ $json.attempt }}",
+              "rightValue": "={{ $json.attemptsMax }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "00d9afea-b532-4063-8165-a9fb3e192335",
+      "name": "NocoDB Update Ready",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        5080,
+        -240
+      ],
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "resource": "row",
+        "operation": "update",
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOCODB_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SOCIAL_POSTS_TABLE_ID"
+        },
+        "id": "={{ $('Build Zvid Request').item.json.rowId }}",
+        "fieldsMapper": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $('Parse Settings').first().json.test_latest_post ? 'test_dry_run' : 'ready' }}",
+            "zvid_job_id": "={{ $json.jobId }}",
+            "render_url": "={{ $json.render_url }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "nocoDbApiToken": {
+          "name": "NocoDB"
+        }
+      }
+    },
+    {
+      "id": "f2192e78-bb2d-4cb6-a783-f6abe0b65c9a",
+      "name": "Auto Publish Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5260,
+        -240
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "auto-publish",
+              "leftValue": "={{ ($('Parse Settings').first().json.test_latest_post ? 'FALSE' : ($('Parse Settings').first().json.config.auto_publish || '')).toUpperCase() }}",
+              "rightValue": "TRUE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "b84f3de5-ea08-4ce2-80af-81227c495c31",
+      "name": "Slack Draft Preview",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        5440,
+        -320
+      ],
+      "parameters": {
+        "authentication": "oAuth2",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse Settings').first().json.config.slack_channel_id }}"
+        },
+        "messageType": "text",
+        "operation": "post",
+        "otherOptions": {
+          "includeLinkToWorkflow": true
+        },
+        "resource": "message",
+        "select": "channel",
+        "text": "=:framed_picture: *[{{ $('Parse Settings').first().json.test_latest_post ? 'TEST DRY RUN' : 'DRAFT READY' }} - AUTO_PUBLISH=FALSE]*\nTéma: {{ $('Build Social Row').first().json.theme_id }}\nTitulok: {{ $('Build Social Row').first().json.pin_title }}\nKarta 1: {{ $('Build Social Row').first().json.card1_title }} - {{ $('Build Social Row').first().json.card1_subtitle }}\nKarta 2: {{ $('Build Social Row').first().json.card2_title }} - {{ $('Build Social Row').first().json.card2_subtitle }}\nBoard: {{ $('Build Social Row').first().json.board_service_id }}\nObrázok: {{ $('Check Render State').first().json.render_url.split(' ').join('%20') }}\nČlánok: {{ $('Build Social Row').first().json.canonical_url }}"
+      },
+      "credentials": {
+        "slackOAuth2Api": {
+          "name": "Slack Alerts"
+        }
+      }
+    },
+    {
+      "id": "32aa2342-8202-4820-ae19-57affecd4026",
+      "name": "Wait 5s Draft",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5620,
+        -320
+      ],
+      "parameters": {
+        "amount": 5,
+        "resume": "timeInterval",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "1b3523fb-40ae-4cc7-838e-314c2f024b9c",
+      "name": "Build Buffer Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5440,
+        -160
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// GraphQL mutácia createPost pre publikovanie pinu cez Buffer.\nconst row = $('Build Social Row').first().json;\nconst cfg = ($('Parse Settings').first().json.config) || {};\nconst render = $('Check Render State').first().json.render_url;\nconst sourceUrl = /^https?:\\/\\//i.test(String(row.canonical_url || '')) ? String(row.canonical_url) : ('https://' + String(row.canonical_url || ''));\nconst bufferBody = {\n  query: 'mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id text } } ... on MutationError { message } } }',\n  variables: { input: {\n    text: row.pin_description,\n    channelId: String(cfg.buffer_channel_id || ''),\n    schedulingType: 'automatic',\n    mode: 'shareNow',\n    assets: [{ image: { url: render } }],\n    metadata: { pinterest: { boardServiceId: row.board_service_id, title: row.pin_title, url: sourceUrl } }\n  } }\n};\nreturn [{ json: { bufferBody, row } }];"
+      }
+    },
+    {
+      "id": "e5d7fc0f-511b-4470-80fc-63f3495f7ce1",
+      "name": "Buffer Create Pin",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "position": [
+        5620,
+        -160
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "contentType": "json",
+        "method": "POST",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.bufferBody }}",
+        "sendBody": true,
+        "url": "https://api.buffer.com",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Buffer GraphQL"
+        }
+      }
+    },
+    {
+      "id": "b9dee3d3-3e6e-4d9d-b2a9-8a06ce34ae05",
+      "name": "Buffer OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5800,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "buffer-ok",
+              "leftValue": "={{ $json.data && $json.data.createPost && $json.data.createPost.post ? $json.data.createPost.post.id : '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "723b421b-9c76-4d67-81ae-2ed20f813831",
+      "name": "NocoDB Update Published",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        5980,
+        -240
+      ],
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "resource": "row",
+        "operation": "update",
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOCODB_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SOCIAL_POSTS_TABLE_ID"
+        },
+        "id": "={{ $('Build Zvid Request').item.json.rowId }}",
+        "fieldsMapper": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "published",
+            "external_post_id": "={{ $json.data.createPost.post.id }}",
+            "published_at": "={{ new Date().toISOString() }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "nocoDbApiToken": {
+          "name": "NocoDB"
+        }
+      }
+    },
+    {
+      "id": "f1ce219d-a336-4c2d-8477-a7b2889b2e9c",
+      "name": "Wait 20s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        6160,
+        -240
+      ],
+      "parameters": {
+        "amount": 20,
+        "resume": "timeInterval",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "4a21ce0f-1c52-4037-b37c-255c238568a5",
+      "name": "Classify Buffer Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5980,
+        -60
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "const j = $json || {};\nconst httpCode = (j.error && j.error.httpCode) ? Number(j.error.httpCode) : null;\nlet msg = (j.data && j.data.createPost && j.data.createPost.message) ? j.data.createPost.message : '';\nif (!msg && j.error && j.error.message) msg = j.error.message;\nif (!msg && typeof j.message === 'string') msg = j.message;\nif (!msg) msg = JSON.stringify(j).slice(0, 400);\nconst fatal = [401, 403, 429].indexOf(httpCode) !== -1;\nreturn [{ json: { error_message: String(msg), is_fatal: fatal, node_name: 'Buffer Create Pin', httpCode } }];"
+      }
+    },
+    {
+      "id": "ff97b943-e1d8-4782-a452-2617036ccf88",
+      "name": "Classify Zvid Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5260,
+        40
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "const j = $json || {};\nconst httpCode = Number((j.error && (j.error.httpCode || j.error.statusCode || j.error.status)) || j.httpCode || 0) || null;\nlet msg = (j.error && j.error.message) ? j.error.message : '';\nif (!msg && typeof j.message === 'string') msg = j.message;\nif (!msg) msg = JSON.stringify(j).slice(0, 400);\nconst limit = httpCode === 402 || httpCode === 429;\nreturn [{ json: { error_message: String(msg), is_fatal: limit, is_zvid_limit: limit, node_name: 'Zvid.io', httpCode } }];"
+      }
+    },
+    {
+      "id": "0cb97289-eb25-45a3-a787-8283aa543ac0",
+      "name": "Build Failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5260,
+        140
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Zbiera chybu z aktualneho itemu, HTTP error outputu alebo z Error Trigger a pripravi riadok pre workflow_errors.\nconst j = $json || {};\nlet err = j.error_message || '';\nif (!err && j.errors && j.errors.length) err = j.errors.join(' ');\nif (!err && j.error && j.error.message) err = j.error.message;\nif (!err && j.error && typeof j.error === 'string') err = j.error;\nif (!err && typeof j.message === 'string') err = j.message;\nif (!err && j.execution && j.execution.error && j.execution.error.message) err = j.execution.error.message;\nif (!err) err = 'Neznáma chyba (bez detailu).';\n\nlet node = j.node_name || 'unknown';\nif (node === 'unknown') {\n  if (j.execution && j.execution.lastNodeExecuted) node = j.execution.lastNodeExecuted;\n  else if (j.attemptsMax !== undefined) node = 'Zvid Poll Job';\n  else if (j.errors !== undefined) node = 'Parse & Validate AI JSON';\n  else if (j.error) node = 'HTTP Request';\n}\n\nlet wfName = '';\ntry { wfName = $workflow.name; } catch (e) { wfName = 'WordPress to Pinterest (Zvid 4:5 + NocoDB)'; }\nif (j.workflow && j.workflow.name) wfName = j.workflow.name;\nlet row = null;\nlet rowId = null;\ntry { row = $('Build Social Row').first().json; } catch (e) { row = null; }\ntry { rowId = $('Build Zvid Request').first().json.rowId; } catch (e) { rowId = null; }\nconst url = (row && row.canonical_url) ? row.canonical_url : (j.canonical_url || '');\n\nreturn [{ json: {\n  workflow_name: String(wfName || 'WordPress to Pinterest (Zvid 4:5 + NocoDB)'),\n  node_name: String(node),\n  canonical_url: String(url),\n  error_message: String(err).slice(0, 2000),\n  is_fatal: j.is_fatal === true,\n  is_zvid_limit: j.is_zvid_limit === true,\n  has_row: rowId !== null && rowId !== undefined,\n  row_id: rowId,\n  pin_title: row ? row.pin_title : ''\n} }];"
+      }
+    },
+    {
+      "id": "417a3070-496d-41d7-a4dc-5f1b82ae2aa8",
+      "name": "NocoDB Log Error",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        5440,
+        140
+      ],
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "resource": "row",
+        "operation": "create",
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOCODB_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_ERRORS_TABLE_ID"
+        },
+        "fieldsMapper": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow_name": "={{ $json.workflow_name }}",
+            "node_name": "={{ $json.node_name }}",
+            "canonical_url": "={{ $json.canonical_url }}",
+            "error_message": "={{ $json.error_message }}",
+            "is_fatal": "={{ $json.is_fatal }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "nocoDbApiToken": {
+          "name": "NocoDB"
+        }
+      }
+    },
+    {
+      "id": "d4cadc78-68bb-4a46-8672-ad44ea212bfa",
+      "name": "Has Social Row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5620,
+        140
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "has-row",
+              "leftValue": "={{ $('Build Failure').first().json.has_row }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "82b0dc8e-b7ed-4bca-8a1f-c82125d8705a",
+      "name": "NocoDB Mark Failed",
+      "type": "n8n-nodes-base.nocoDb",
+      "typeVersion": 4,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "position": [
+        5800,
+        60
+      ],
+      "parameters": {
+        "authentication": "nocoDbApiToken",
+        "resource": "row",
+        "operation": "update",
+        "projectId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOCODB_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SOCIAL_POSTS_TABLE_ID"
+        },
+        "id": "={{ $('Build Failure').first().json.row_id }}",
+        "fieldsMapper": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "failed"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "nocoDbApiToken": {
+          "name": "NocoDB"
+        }
+      }
+    },
+    {
+      "id": "d0bcebb9-d41d-4445-8e94-9176c4506311",
+      "name": "Slack Error Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        5980,
+        140
+      ],
+      "parameters": {
+        "authentication": "oAuth2",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Parse Settings').first().json.config.slack_channel_id }}"
+        },
+        "messageType": "text",
+        "operation": "post",
+        "otherOptions": {
+          "includeLinkToWorkflow": true
+        },
+        "resource": "message",
+        "select": "channel",
+        "text": "=:warning: *Pinterest automatizácia - položka zlyhala*{{ $('Build Failure').first().json.is_zvid_limit ? ' [ZVID KREDITY / RATE LIMIT]' : '' }}\nWorkflow: {{ $('Build Failure').first().json.workflow_name }}\nNode: {{ $('Build Failure').first().json.node_name }}\nFatal: {{ $('Build Failure').first().json.is_fatal }}\nČlánok: {{ $('Build Failure').first().json.canonical_url }}\nDetail: {{ $('Build Failure').first().json.error_message }}"
+      },
+      "credentials": {
+        "slackOAuth2Api": {
+          "name": "Slack Alerts"
+        }
+      }
+    },
+    {
+      "id": "ac03330d-8778-447a-aa47-8e4c8619bcc6",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        360
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test Latest WP Post": {
+      "main": [
+        [
+          {
+            "node": "Get Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Config": {
+      "main": [
+        [
+          {
+            "node": "Limit Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit Config": {
+      "main": [
+        [
+          {
+            "node": "Get Boards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Boards": {
+      "main": [
+        [
+          {
+            "node": "Limit Boards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit Boards": {
+      "main": [
+        [
+          {
+            "node": "Get Themes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Themes": {
+      "main": [
+        [
+          {
+            "node": "Parse Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Settings": {
+      "main": [
+        [
+          {
+            "node": "NocoDB Load Last Theme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB Load Last Theme": {
+      "main": [
+        [
+          {
+            "node": "NocoDB Load State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB Load State": {
+      "main": [
+        [
+          {
+            "node": "Daily Cap & Date Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Cap & Date Guard": {
+      "main": [
+        [
+          {
+            "node": "Daily Cap OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Cap OK?": {
+      "main": [
+        [
+          {
+            "node": "WP REST Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WP REST Posts": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Filter New Posts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Filter New Posts": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate Against NocoDB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate Against NocoDB": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Select Theme Round-Robin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Theme Round-Robin": {
+      "main": [
+        [
+          {
+            "node": "Build AI Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build AI Request": {
+      "main": [
+        [
+          {
+            "node": "AI Pin Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Pin Content": {
+      "main": [
+        [
+          {
+            "node": "Parse & Validate AI JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Validate AI JSON": {
+      "main": [
+        [
+          {
+            "node": "AI Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Valid?": {
+      "main": [
+        [
+          {
+            "node": "Build Social Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Retry": {
+      "main": [
+        [
+          {
+            "node": "Parse Retry AI JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Retry AI JSON": {
+      "main": [
+        [
+          {
+            "node": "Retry Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Valid?": {
+      "main": [
+        [
+          {
+            "node": "Build Social Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Social Row": {
+      "main": [
+        [
+          {
+            "node": "NocoDB Reload Before Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB Reload Before Insert": {
+      "main": [
+        [
+          {
+            "node": "Anti-Race Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anti-Race Guard": {
+      "main": [
+        [
+          {
+            "node": "NocoDB Insert Rendering",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB Insert Rendering": {
+      "main": [
+        [
+          {
+            "node": "Build Zvid Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Zvid Request": {
+      "main": [
+        [
+          {
+            "node": "Zvid Submit Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zvid Submit Image": {
+      "main": [
+        [
+          {
+            "node": "Wait 5s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify Zvid Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5s": {
+      "main": [
+        [
+          {
+            "node": "Zvid Poll Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zvid Poll Job": {
+      "main": [
+        [
+          {
+            "node": "Check Render State",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify Zvid Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Zvid Error": {
+      "main": [
+        [
+          {
+            "node": "Build Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Render State": {
+      "main": [
+        [
+          {
+            "node": "Render Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Ready?": {
+      "main": [
+        [
+          {
+            "node": "NocoDB Update Ready",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attempts Left?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attempts Left?": {
+      "main": [
+        [
+          {
+            "node": "Wait 5s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB Update Ready": {
+      "main": [
+        [
+          {
+            "node": "Auto Publish Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto Publish Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Build Buffer Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack Draft Preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack Draft Preview": {
+      "main": [
+        [
+          {
+            "node": "Wait 5s Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5s Draft": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Buffer Payload": {
+      "main": [
+        [
+          {
+            "node": "Buffer Create Pin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buffer Create Pin": {
+      "main": [
+        [
+          {
+            "node": "Buffer OK?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify Buffer Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buffer OK?": {
+      "main": [
+        [
+          {
+            "node": "NocoDB Update Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify Buffer Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB Update Published": {
+      "main": [
+        [
+          {
+            "node": "Wait 20s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 20s": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Buffer Error": {
+      "main": [
+        [
+          {
+            "node": "Build Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Failure": {
+      "main": [
+        [
+          {
+            "node": "NocoDB Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB Log Error": {
+      "main": [
+        [
+          {
+            "node": "Has Social Row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Social Row?": {
+      "main": [
+        [
+          {
+            "node": "NocoDB Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB Mark Failed": {
+      "main": [
+        [
+          {
+            "node": "Slack Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "executionOrder": "v1",
+    "availableInMCP": false
+  }
+}

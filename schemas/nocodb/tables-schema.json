@@ -1,0 +1,52 @@
+{
+  "$comment": "Schéma NocoDB databázy pre automatizáciu WordPress -> Zvid.io -> Pinterest. Vytvorte jednu base a v nej dve tabuľky: social_posts (stav a deduplikácia) a workflow_errors (chybový log). Názvy a typy stĺpcov sú záväzné pre n8n NocoDB uzly.",
+  "defaultBaseName": "SOCIAL_HUB",
+  "tables": [
+    {
+      "name": "social_posts",
+      "description": "Jeden riadok = jeden článok pre jeden kanál. Dvojkľúčová deduplikácia je wp_post_id ALEBO canonical_url.",
+      "primaryKey": "id",
+      "unique": ["canonical_url"],
+      "columns": [
+        { "name": "id", "type": "AutoNumber", "required": true, "note": "PK, používa sa na round-robin výber témy" },
+        { "name": "wp_post_id", "type": "Number", "required": true, "note": "presné číselné ID článku z WordPressu (Kľúč 1)" },
+        { "name": "canonical_url", "type": "SingleLineText", "required": true, "unique": true, "note": "bez protokolu, www, query, anchora a koncového /, lowercase" },
+        { "name": "wp_title", "type": "SingleLineText", "required": true },
+        { "name": "wp_category", "type": "SingleLineText", "required": false, "note": "slug alebo názov primárnej WP kategórie, prípadne nezaradene" },
+        { "name": "wp_published_at", "type": "DateTime", "required": true, "note": "pôvodný dátum publikovania post.date (nikdy nie post.modified)" },
+        { "name": "platform", "type": "SingleSelect", "required": true, "default": "pinterest", "options": ["pinterest", "instagram", "facebook", "linkedin"], "note": "univerzálna multi-channel tabuľka, pripravená na ďalšie siete" },
+        { "name": "status", "type": "SingleSelect", "required": true, "default": "rendering", "options": ["draft", "rendering", "ready", "published", "failed", "test_dry_run"], "note": "stavový automat príspevku" },
+        { "name": "theme_id", "type": "SingleLineText", "required": true, "note": "identifikátor témy z listu themes" },
+        { "name": "headline", "type": "SingleLineText", "required": true, "note": "obsahuje *highlight* značky pred konverziou na HTML" },
+        { "name": "card1_title", "type": "SingleLineText", "required": true },
+        { "name": "card1_subtitle", "type": "SingleLineText", "required": true },
+        { "name": "card2_title", "type": "SingleLineText", "required": true },
+        { "name": "card2_subtitle", "type": "SingleLineText", "required": true },
+        { "name": "card1_icon", "type": "SingleLineText", "required": false, "options": ["x-grid", "lock", "bolt", "chart", "check", "gear", "search", "layers"] },
+        { "name": "card2_icon", "type": "SingleLineText", "required": false, "options": ["x-grid", "lock", "bolt", "chart", "check", "gear", "search", "layers"] },
+        { "name": "pin_title", "type": "SingleLineText", "required": true, "maxLength": 75 },
+        { "name": "pin_description", "type": "LongText", "required": true, "maxLength": 310 },
+        { "name": "board_service_id", "type": "SingleLineText", "required": true, "note": "Buffer boardServiceId z listu boards" },
+        { "name": "zvid_job_id", "type": "SingleLineText", "required": false },
+        { "name": "render_url", "type": "URL", "required": false },
+        { "name": "external_post_id", "type": "SingleLineText", "required": false, "note": "ID pinu v Bufferi alebo cieľovej sieti" },
+        { "name": "created_at", "type": "CreatedTime", "required": true },
+        { "name": "published_at", "type": "DateTime", "required": false }
+      ]
+    },
+    {
+      "name": "workflow_errors",
+      "description": "Chybový log pre zlyhania HTTP uzlov, validácie AI, Zvid renderu, Buffer publikovania a Error Trigger.",
+      "primaryKey": "id",
+      "columns": [
+        { "name": "id", "type": "AutoNumber", "required": true },
+        { "name": "workflow_name", "type": "SingleLineText", "required": true },
+        { "name": "node_name", "type": "SingleLineText", "required": true },
+        { "name": "canonical_url", "type": "SingleLineText", "required": true },
+        { "name": "error_message", "type": "LongText", "required": true },
+        { "name": "is_fatal", "type": "Checkbox", "required": true, "note": "true pri 401/403/429 alebo pri Zvid limite 402/429" },
+        { "name": "created_at", "type": "CreatedTime", "required": true }
+      ]
+    }
+  ]
+}

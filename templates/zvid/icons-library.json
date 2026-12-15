@@ -1,0 +1,17 @@
+{
+  "$comment": "Knižnica 8 inline SVG ikon pre 4:5 brand card šablónu: x-grid, lock, bolt, chart, check, gear, search, layers. n8n vkladá hotový <svg> markup do premenných card1_icon a card2_icon; v HTML šablóne stačí názov ikony. viewBox 0 0 24 24, stroke-width 2.2, zobrazená veľkosť 90 px v 152 px dlaždici.",
+  "viewBox": "0 0 24 24",
+  "strokeWidth": 2.2,
+  "size": 90,
+  "fallback": { "card1": "x-grid", "card2": "bolt" },
+  "icons": {
+    "x-grid": "<g transform=\"scale(0.375)\"><path d=\"M17 9h28a11 11 0 0 1 11 11v24a11 11 0 0 1-11 11h-28a11 11 0 0 1-11-11v-24a11 11 0 0 1 11-11z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M14 14h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3v-10a3 3 0 0 1 3-3z\" fill=\"currentColor\"/><path d=\"M32 12l0 39.75\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M9.5 33l42.25 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M38.5 39.5l8.5 8.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M47 39.5l-8.5 8.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"5.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g>",
+    "lock": "<g transform=\"scale(0.375)\"><path d=\"M21 29h22a8 8 0 0 1 8 8v12a8 8 0 0 1-8 8h-22a8 8 0 0 1-8-8v-12a8 8 0 0 1 8-8z\" fill=\"currentColor\"/><path d=\"M32 34a4.6 4.6 0 1 1 0 9.2 4.6 4.6 0 1 1 0-9.2z m-2.4 6l4.8 0 1 9-6.8 0z\" fill=\"#D91448\"/><path d=\"M22 31v-12a10 10 0 0 1 20 0v12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"6.5\" stroke-linecap=\"round\"/></g>",
+    "bolt": "<path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/>",
+    "search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m16 16 5 5\"/>",
+    "chart": "<path d=\"M4 20h16\"/><path d=\"M7 20V10\"/><path d=\"M12 20V4\"/><path d=\"M17 20v-7\"/>",
+    "check": "<path d=\"m4 12 5 5L20 6\"/>",
+    "gear": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1 2.1\"/>",
+    "layers": "<path d=\"m12 2 9 5-9 5-9-5z\"/><path d=\"m3 12 9 5 9-5\"/><path d=\"m3 17 9 5 9-5\"/>"
+  }
+}
